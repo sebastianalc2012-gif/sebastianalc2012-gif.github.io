@@ -6,13 +6,16 @@ const Social = {
     const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     return Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => letras[n % letras.length]).join('');
   },
-  async cargar() {
-    if (this.fb) return this.fb;
+  // Una sola carga a la vez: dos inicios de sesión simultáneos hacían que se rechazara el primer envío.
+  cargar() {
+    return (this.fb ||= this.iniciar().catch((e) => { this.fb = null; throw e; }));
+  },
+  async iniciar() {
     const v = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
     const [app, auth, db] = await Promise.all([import(v + 'app.js'), import(v + 'auth.js'), import(v + 'firestore.js')]);
     const inst = app.initializeApp(CONFIG.firebase);
     const cred = await auth.signInAnonymously(auth.getAuth(inst));
-    return (this.fb = { ...db, db: db.getFirestore(inst), uid: cred.user.uid });
+    return { ...db, db: db.getFirestore(inst), uid: cred.user.uid };
   },
   async escuchar(codigo, alCambiar) {
     this.parar();
