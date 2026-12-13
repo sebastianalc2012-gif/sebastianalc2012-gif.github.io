@@ -29,7 +29,7 @@ const Camara = {
         this.modelo = await v.PoseLandmarker.createFromOptions(archivos, { baseOptions: { modelAssetPath: MODELO }, runningMode: 'VIDEO', numPoses: 1 });
       }
       if (turno !== this.turno) return;
-      const cuenta = contador(mov.abajo, mov.arriba);
+      const verifica = verificador(tipo, mov.abajo, mov.arriba);
       const g = lienzo.getContext('2d');
       let antes = 0, suave = null;
       const cuadro = () => {
@@ -52,13 +52,16 @@ const Camara = {
         const [a, b, c] = mov.puntos[lado].map(px);
         const ang = angulo(a, b, c);
         suave = suave === null ? ang : suave * .5 + ang * .5;
-        alContar(cuenta(suave));
-        alEstado(suave < mov.abajo ? '¡Sube!' : suave > mov.arriba ? 'Baja' : 'Sigue');
+        const cadera = px([23, 24][lado]), pie = px([27, 28][lado]), hombro = px([11, 12][lado]), mano = px([15, 16][lado]);
+        if (cadera.v < .5 || (tipo === 'sent' && pie.v < .5)) return alEstado('Aléjate: necesito ver la cadera' + (tipo === 'sent' ? ' y los pies.' : '.'));
+        const r = verifica({ hombro, cadera, mano, pie }, suave);
+        alContar(r.reps);
+        alEstado(r.motivo || (suave < mov.abajo ? '¡Sube!' : suave > mov.arriba ? 'Baja' : 'Sigue'));
       };
       cuadro();
     } catch (e) {
       if (turno !== this.turno) return;
-      alEstado(e.name === 'NotAllowedError' ? 'Sin permiso de cámara. Actívalo o anota a mano.' : 'La cámara no está disponible aquí. Puedes anotar a mano.');
+      alEstado(e.name === 'NotAllowedError' ? 'Sin permiso de cámara. Actívalo para poder competir.' : 'La cámara no está disponible aquí. Sin cámara no hay duelo.');
     }
   },
   parar() {

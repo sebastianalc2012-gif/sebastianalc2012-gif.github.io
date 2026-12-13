@@ -95,11 +95,15 @@ function seccionAmigos() {
   if (!estado.grupo) return `<section class="tarjeta"><h2>Ranking de amigos</h2><p>Crea tu grupo o entra al de un amigo. Verán tu apodo y tus marcas, nunca tus fotos ni tu peso.</p>
     <button class="boton principal" data-accion="crearGrupo">Crear mi grupo</button>
     <form id="unirse" class="fila"><input name="codigo" required minlength="8" maxlength="8" placeholder="Código de 8 letras" aria-label="Código del grupo"><button class="boton">Entrar</button></form></section>`;
-  const orden = [...Social.lista].sort((a, b) => b.xp - a.xp);
+  // Solo se muestran marcas contadas por la cámara.
+  const marca = (a, k) => (a.camara ? +a[k] || 0 : 0);
+  const total = (a) => marca(a, 'flex') + marca(a, 'sent') + marca(a, 'dom');
+  const orden = [...Social.lista].sort((a, b) => total(b) - total(a));
   return `<section class="tarjeta"><h2>Ranking de amigos</h2><p>Código del grupo: <b class="codigo">${esc(estado.grupo)}</b></p>
     <button class="boton" data-accion="invitar">Invitar a un amigo</button>${Social.error ? `<p class="pista">${Social.error}</p>` : ''}
-    <ol class="tabla">${orden.map((a, i) => `<li class="${a.yo ? 'yo' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} <b>${esc(a.apodo)}</b>${a.v ? ` <em>V${+a.v}</em>` : ''}<small>${+a.xp} pts · 🔥 ${+a.racha} · ${+a.semana} esta semana · flexiones ${+a.flex}${a.camara ? ' 📷' : ''} · plancha ${+a.plancha} s</small></span></li>`).join('') || '<li>Cargando…</li>'}</ol>
-    ${['flex', 'sent', 'plancha', 'racha'].map((k) => { const m = [...orden].sort((a, b) => b[k] - a[k])[0]; return m && m[k] > 0 ? `<p class="record">🏆 ${{ flex: 'Más flexiones', sent: 'Más sentadillas en 60 s', plancha: 'Plancha más larga', racha: 'Racha más larga' }[k]}: <b>${esc(m.apodo)}</b> (${+m[k]})</p>` : ''; }).join('')}
+    <ol class="tabla">${orden.map((a, i) => `<li class="${a.yo ? 'yo' : ''}"><span>${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} <b>${esc(a.apodo)}</b>${a.v ? ` <em>V${+a.v}</em>` : ''}<small>📷 flexiones ${marca(a, 'flex')} · sentadillas ${marca(a, 'sent')} · dominadas ${marca(a, 'dom')}</small></span></li>`).join('') || '<li>Cargando…</li>'}</ol>
+    ${['flex', 'sent', 'dom'].map((k) => { const m = [...orden].sort((a, b) => marca(b, k) - marca(a, k))[0]; return m && marca(m, k) > 0 ? `<p class="record">🏆 ${{ flex: 'Más flexiones', sent: 'Más sentadillas', dom: 'Más dominadas' }[k]} en 60 s: <b>${esc(m.apodo)}</b> (${marca(m, k)})</p>` : ''; }).join('')}
+    <p class="pista">📷 El ranking solo cuenta lo que la cámara vio en un duelo de 60 segundos.</p>
     <h2>Mensajes</h2><div class="saludos">${SALUDOS.map((s, i) => `<button data-accion="saludar" data-v="${i}">${s}</button>`).join('')}</div>
     <ul class="records">${Social.mensajes.map((m) => `<li><span><b>${esc(m.apodo)}</b>: ${SALUDOS[m.saludo] || ''}</span></li>`).join('')}</ul>
     <button class="enlace" data-accion="salirGrupo">Salir del grupo</button></section>`;
@@ -114,8 +118,8 @@ function seccionAventura() {
 }
 
 function vistaRetos() {
-  const mejores = Object.fromEntries(['flex', 'sent', 'dom'].map((t) => [t, Math.max(0, ...estado.duelos.filter((d) => d.tipo === t).map((d) => d.reps))]));
-  const rivales = estado.duelos.filter((d) => d.rival);
+  const mejores = Object.fromEntries(['flex', 'sent', 'dom'].map((t) => [t, marcaCamara(estado, t)]));
+  const rivales = estado.duelos.filter((d) => d.rival && d.camara);
   return `<header><h1>Retos</h1></header>
   ${retoRecibido ? `<section class="tarjeta destacada"><p class="sobre">⚔️ Te retaron</p><h2>${esc(retoRecibido.de)} hizo ${retoRecibido.reps} ${MOVIMIENTOS[retoRecibido.tipo].nombre.toLowerCase()} en 60 s</h2>
     <button class="boton principal" data-accion="duelo" data-v="${retoRecibido.tipo}">Aceptar y superarlo</button><button class="enlace" data-accion="rechazar">Ahora no</button></section>` : ''}
@@ -139,7 +143,7 @@ function vistaCamara() {
     <p class="nota">${m.consejo}</p>
     <div class="visor"><video id="video" playsinline muted></video><canvas id="lienzo"></canvas><div class="marcador"><b id="cuenta">${cam.reps}</b><span id="tiempo"></span></div></div>
     <p id="estado-camara" class="pista" role="status">Preparando…</p>
-    <div class="fila"><button class="boton" data-accion="ajustar" data-v="-1">−1</button><button class="boton" data-accion="ajustar" data-v="1">+1 a mano</button></div>
+    ${cam.modo === 'duelo' ? '<p class="pista">En los duelos solo cuenta la cámara.</p>' : '<div class="fila"><button class="boton" data-accion="ajustar" data-v="-1">−1</button><button class="boton" data-accion="ajustar" data-v="1">+1 a mano</button></div>'}
     <button class="boton principal" data-accion="${cam.modo === 'duelo' && !cam.fin ? 'comenzar' : 'terminarCamara'}">${cam.modo === 'duelo' && !cam.fin ? 'Comenzar los 60 s' : 'Terminar'}</button>`;
 }
 function ponerCuenta(n) {
@@ -184,7 +188,7 @@ const ACC_EXTRA = {
     ponerCuenta(0); cam.fin = Date.now() + 60000;
     b.dataset.accion = 'terminarCamara'; b.textContent = 'Terminar';
   },
-  ajustar(b) { cam.manual = true; ponerCuenta(cam.reps + +b.dataset.v); },
+  ajustar(b) { if (cam.modo === 'duelo') return; cam.manual = true; ponerCuenta(cam.reps + +b.dataset.v); },
   terminarCamara,
   salirCamara() { const serie = cam?.modo === 'serie'; Camara.parar(); cam = null; ir(serie ? 'sesion' : 'retos'); },
   rechazar() { retoRecibido = null; pintar(); },

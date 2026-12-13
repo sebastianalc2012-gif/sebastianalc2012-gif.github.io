@@ -200,12 +200,41 @@ function aventura(estado) {
 
 // Lo único que ven los amigos.
 function fichaPublica(estado, hoy = fechaISO()) {
-  const r = resumen(estado, hoy);
-  const flex = estado.duelos.filter((d) => d.tipo === 'flex').sort((a, b) => b.reps - a.reps)[0];
   return {
-    apodo: (estado.apodo || estado.perfil.nombre).slice(0, 16), v: transformacion(estado, hoy).actual, xp: r.xp, nivel: r.nivel, racha: r.racha,
-    sesiones: r.sesiones, semana: estado.sesiones.filter((s) => s.fecha >= lunesDe(hoy)).length,
-    flex: mejorMarca(estado, 'flex'), camara: !!flex?.camara && flex.reps >= mejorMarca(estado, 'flex'), sent: mejorMarca(estado, 'sent'), plancha: mejorMarca(estado, 'plancha')
+    apodo: (estado.apodo || estado.perfil.nombre).slice(0, 16), v: transformacion(estado, hoy).actual, camara: true,
+    flex: marcaCamara(estado, 'flex'), sent: marcaCamara(estado, 'sent'), dom: marcaCamara(estado, 'dom')
+  };
+}
+
+// En la competencia solo valen las marcas de duelos contados por la cámara.
+const marcaCamara = (estado, tipo) => Math.max(0, ...estado.duelos.filter((d) => d.tipo === tipo && d.camara).map((d) => d.reps));
+
+// Exige la postura del ejercicio y que el cuerpo se mueva de verdad: en flexiones y dominadas las manos
+// quedan fijas y se mueven los hombros; en sentadillas los pies quedan fijos y baja la cadera.
+function verificador(tipo, abajo, arriba) {
+  let cuenta = contador(abajo, arriba), leidas = 0, reps = 0, enAbajo = false, cuerpo = [], ancla = [];
+  const reiniciar = () => { cuenta = contador(abajo, arriba); leidas = 0; enAbajo = false; cuerpo = []; ancla = []; };
+  const recorrido = (v) => Math.max(...v) - Math.min(...v);
+  return ({ hombro, cadera, mano, pie }, ang) => {
+    const dx = Math.abs(cadera.x - hombro.x), dy = cadera.y - hombro.y, torso = Math.hypot(dx, dy) || 1;
+    const acostado = Math.abs(dy) < dx * 0.75;
+    let motivo = '';
+    if (tipo === 'flex' && !(acostado && mano.y > hombro.y)) motivo = 'Ponte en posición de flexión, de lado.';
+    if (tipo === 'sent' && !(dy > dx * 0.8 && pie.y > cadera.y)) motivo = 'Ponte de pie, de lado, con los pies visibles.';
+    if (tipo === 'dom' && !(mano.y < hombro.y && dy > 0)) motivo = 'Cuélgate de la barra con las manos arriba.';
+    if (motivo) { reiniciar(); return { reps, motivo }; }
+    const fijo = tipo === 'sent' ? pie : mano, movil = tipo === 'sent' ? cadera : hombro;
+    if (ang > arriba && !enAbajo) { cuerpo = []; ancla = []; }
+    if (ang < abajo) enAbajo = true;
+    cuerpo.push(movil.y); ancla.push(fijo.y);
+    if (cuenta(ang) > leidas) {
+      leidas++; enAbajo = false;
+      const mueve = recorrido(cuerpo), quieto = recorrido(ancla);
+      cuerpo = []; ancla = [];
+      if (mueve >= torso * (tipo === 'flex' ? 0.2 : 0.3) && quieto < mueve * 0.6) reps++;
+      else motivo = 'Esa no contó: mueve todo el cuerpo.';
+    }
+    return { reps, motivo };
   };
 }
 
