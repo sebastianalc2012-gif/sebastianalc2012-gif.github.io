@@ -1,5 +1,5 @@
 // Sin internet funciona igual: primero red (para recibir cambios), si falla, la copia guardada.
-const CACHE = 'ascenso-4';
+const CACHE = 'ascenso-5';
 const ARCHIVOS = ['./', 'index.html', 'style.css', 'data.js', 'logic.js', 'figuras.js', 'app.js', 'config.js', 'cuerpo.js', 'social.js', 'camara.js', 'extras.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));

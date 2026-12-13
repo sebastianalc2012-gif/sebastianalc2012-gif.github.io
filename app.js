@@ -67,8 +67,9 @@ function contadores(f) {
   const d = dia(f);
   const meta = metaAgua(estado);
   return `<section class="tarjeta"><h2>Agua y sueño</h2>
-    <div class="contador"><span>💧 Vasos de agua <b>${d.agua}</b> / ${meta}</span><span class="botones"><button data-accion="agua" data-v="-1" aria-label="Quitar un vaso">−</button><button data-accion="agua" data-v="1" aria-label="Sumar un vaso">+</button></span></div>
-    <div class="contador"><span>😴 Horas dormidas anoche <b>${d.sueno}</b></span><span class="botones"><button data-accion="sueno" data-v="-0.5" aria-label="Media hora menos">−</button><button data-accion="sueno" data-v="0.5" aria-label="Media hora más">+</button></span></div>
+    <p class="pista">Anótalo con − y +. Se guarda solo. Meta: ${meta} vasos y 8 horas o más; cumplirla te acerca a medallas.</p>
+    <div class="contador"><span>💧 Agua <b>${d.agua}</b> / ${meta} vasos ${d.agua >= meta ? '✅' : ''}</span><span class="botones"><button data-accion="agua" data-v="-1" aria-label="Quitar un vaso">−</button><button data-accion="agua" data-v="1" aria-label="Sumar un vaso">+</button></span></div>
+    <div class="contador"><span>😴 Sueño <b>${d.sueno}</b> h ${d.sueno >= 8 ? '✅' : ''}</span><span class="botones"><button data-accion="sueno" data-v="-0.5" aria-label="Media hora menos">−</button><button data-accion="sueno" data-v="0.5" aria-label="Media hora más">+</button></span></div>
   </section>`;
 }
 
@@ -91,8 +92,16 @@ function vistaHoy() {
       <button class="boton principal" data-accion="empezar">Empezar entrenamiento</button></section>
       <section class="tarjeta"><h2>Ejercicios de hoy</h2><ul class="lista">${plan.ejercicios.map(filaEjercicio).join('')}</ul></section>`;
   } else {
-    cuerpo = `<section class="tarjeta destacada"><p class="sobre">Hoy toca</p><h2>Descanso</h2><p>Camina, juega o anda en bici si quieres. Los músculos se arman descansando.</p>
-      <button class="boton" data-accion="empezar" data-clave="cardio">Quiero hacer cardio suave igual</button></section>`;
+    // Próximo día con entrenamiento, para que un descanso no parezca una app vacía.
+    const i = [1, 2, 3, 4, 5, 6, 7].find((n) => rutinaDe(estado, sumarDias(hoy, n)));
+    const proximo = planDe(estado, sumarDias(hoy, i));
+    const cuando = i === 1 ? 'mañana' : `el ${fechaLarga(sumarDias(hoy, i)).split(',')[0]}`;
+    const sigue = `<section class="tarjeta"><h2>Lo que viene ${cuando}: ${proximo.nombre}</h2><p>${proximo.foco}</p><ul class="lista">${proximo.ejercicios.map(filaEjercicio).join('')}</ul></section>`;
+    cuerpo = (estado.sesiones.length
+      ? `<section class="tarjeta destacada"><p class="sobre">Hoy toca</p><h2>Descanso</h2><p>Camina, juega o anda en bici si quieres. Los músculos se arman descansando.</p>
+        <button class="boton" data-accion="empezar" data-clave="cardio">Quiero hacer cardio suave igual</button></section>`
+      : `<section class="tarjeta destacada"><p class="sobre">Tu plan está listo</p><h2>Empieza ${cuando}</h2><p>Según tu semana, hoy es descanso. Si quieres partir ya, haz tu primer entrenamiento hoy y ${cuando} ve con calma.</p>
+        <button class="boton principal" data-accion="empezar" data-clave="${SEMANAS[estado.perfil.dias].find(Boolean)}">Hacer mi primer entrenamiento hoy</button></section>`) + sigue;
   }
   return `<header class="saludo"><div><p class="sobre">${fechaLarga(hoy)}</p><h1>Hola, ${esc(estado.perfil.nombre)}</h1></div>
     <div class="marcas"><span title="Racha">🔥 <b>${r.racha}</b></span><span title="Nivel">Nivel <b>${r.nivel}</b></span></div></header>
